@@ -36,6 +36,12 @@ fixture; CI installs it for the mock-transport tests.)
 CentOS 7/8 are EOL and not supported. macOS is not a target (GNU `date -d`,
 `ionice`, systemd assumptions).
 
+**EL9 minimal-image note:** AlmaLinux/Rocky 9 minimal cloud images ship
+`curl-minimal`, which conflicts with the full `curl` package. `install.sh`
+only installs *missing* binaries (`curl-minimal` provides `/usr/bin/curl`),
+so real hosts never hit the conflict; CI uses `--allowerasing` in disposable
+containers. Verified via CI run on PR #1 (2027-01-01).
+
 ### Sources (vendor + second-party)
 
 - jq package availability/version per distro: Repology project `jq`

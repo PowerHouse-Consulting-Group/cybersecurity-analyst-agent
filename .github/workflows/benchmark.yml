@@ -32,7 +32,11 @@ jobs:
           apt-get update
           apt-get install -y bash jq curl git python3 ca-certificates util-linux iproute2 xz-utils
         else
-          dnf install -y bash jq curl git python3 ca-certificates util-linux iproute xz
+          # --allowerasing: EL9 minimal images ship curl-minimal, which conflicts
+          # with the full curl package. Safe here (disposable CI container).
+          # install.sh itself only installs MISSING binaries, so real EL9 hosts
+          # with curl-minimal never hit this conflict.
+          dnf install -y --allowerasing bash jq curl git python3 ca-certificates util-linux iproute xz
         fi
 
     - uses: actions/checkout@v4
