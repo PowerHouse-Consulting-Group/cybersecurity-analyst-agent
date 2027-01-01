@@ -2,6 +2,41 @@
 
 All notable changes to the **Cybersecurity Analyst Agent** open-source community log analyzer and parallel **PRO Edition** will be documented in this file.
 
+## [1.3.0] - 2027-01-01 (UNRELEASED — pending Principal T3 approval)
+
+### Security (Community Edition CLI)
+- **Strict remediation allowlist rebuilt:** the previous prefix-match scanner accepted chained commands (`csf -d IP ; rm ...`), command substitution inside `echo "$( ... )"`, and dangerous allowlisted shapes (`systemctl stop firewalld`, `kill`). The new validator parses every non-comment line against exact command shapes (`csf -d|-td|-a`, `ufw deny from`, `iptables -A INPUT -s ... -j DROP`, `chmod <octal> <path>`, `chown <owner> <path>`, `echo <plain text>`, `exit`), rejects all shell metacharacters (`$ ; | & > <` and backticks), and fails closed. `systemctl`/`kill` removed from the allowlist.
+- **Active Defense Safety Whitelist ported from PRO to Community:** block rules are now refused in code for loopback, RFC1918, link-local, CGNAT, multicast/reserved ranges, IPv6 loopback/ULA/link-local, IPv4-mapped IPv6, `WHITELIST_IPS` (.env), and embedded Cloudflare IPv4/IPv6 ranges (static copy, zero runtime fetch; source cloudflare.com/ips-v4 & ips-v6, verified 2027-01-01). Previously README-claimed but not implemented in Community.
+- **Validation runs in BOTH modes:** remediation proposals are validated in `process_remediation` (interactive and cron). Failed proposals are quarantined as `*.sh.rejected` (mode 600, not executable) instead of being saved executable.
+- **chmod/chown path guard:** core system paths (/etc/passwd, /etc/shadow, /etc/sudoers, /etc/ssh, /boot, /usr, /opt/ai-soc, ...) and traversal/quoted paths are rejected.
+- **PII scrubber extended to match documented claims:** IPv6 masking (`[REDACTED_IPV6]`, full/compressed forms; clock times preserved) and credential/key masking (`password=`, `api_key=`, `token=`, Bearer tokens, AWS AKIA keys, private-key headers) added alongside IPv4/email. Raw API error bodies are now scrubbed and truncated before display/email.
+- **Gemini developer API key moved from URL query string to `x-goog-api-key` header** (avoids key leakage into proxy/access logs).
+- **PRO installer downloads hardened:** unpredictable `mktemp` path (was fixed `/tmp/csa_pro_install.sh`, symlink-race prone) + `bash -n` validation before execution.
+
+### Added
+- **xAI (Grok) provider:** dedicated `LLM_PROVIDER="xai"` binding to the OpenAI-compatible `https://api.grok.com/v1/chat/completions` (default `grok-4.7`). Previously README-claimed but unimplemented (fell through to "Unknown LLM_PROVIDER").
+- **Opt-in install attribution (default OFF, zero telemetry):** `install.sh --source TAG` records a local `/opt/ai-soc/.install-source` tag; with `CSA_ATTRIBUTION_OPTIN=true`, `csa --trial` appends it to the Stripe checkout URL as `client_reference_id`. Nothing is transmitted from the server. See docs/Attribution.md.
+- **`--version` / `--help` flags** (work without configuration; used by the installer smoke check).
+- **API timeouts + HTTP status checks** on every LLM call (`API_CONNECT_TIMEOUT=15`, `API_TIMEOUT=120` defaults; non-200 responses produce a clear error instead of a silent empty report).
+- **WHITELIST_IPS, API_CONNECT_TIMEOUT, API_TIMEOUT, CSA_ATTRIBUTION_OPTIN** settings in `.env.example`.
+- **38-test bats suite** (was 4, one stale/failing): scrubber, IP safety, allowlist bypass regression, quarantine flow, lock semantics, EOF safety, installer validation, opt-in attribution gating, and a mock-LLM transport test proving payloads are scrubbed before transmission. Test-only Python mock server; the agent runtime remains pure Bash + jq + curl.
+- **docs/Compatibility.md** (OS/deps matrix with vendor + second-party citations) and **docs/Attribution.md**.
+
+### Changed
+- **Default models refreshed to verified-current GA releases (2027-01-01):** Gemini `gemini-4-carbon` (was `gemini-1.5-pro`, retired; requires paid-tier Gemini key — free-tier/local alternatives documented), OpenAI `gpt-6-luna` (was `gpt-4o`, deprecated 2026-10-14), Claude `claude-haiku-5-5` (was `claude-3-5-sonnet-20240620`, retired 2025-10-28). Multi-LLM choice preserved; local Ollama/LM Studio zero-egress mode unchanged.
+- **install.sh rewritten:** `set -euo pipefail`; `curl -fsSL --retry 3` with timeouts (was `-sL` — HTTP error pages were silently installed as the script); download-to-temp + `bash -n` + shebang validation before touching `/opt`; root-or-sudo handling; idempotent (preserves existing `.env`, now created mode 600 owned by the invoking user); installs the latest GitHub release tag by default (`--version REF` / `CSA_VERSION` override, `main` fallback); post-install `--version` smoke check.
+- **Lockfile semantics fixed:** PID-aware lock next to the script (per-UID `/tmp` fallback for non-root); stale locks from crashes are reclaimed; a second instance exiting no longer deletes the running instance's lock (trap bug).
+- **EOF-safe menus:** all interactive reads exit cleanly on closed stdin (previously an infinite menu loop under cron/CI/piped input — the cause of cancelled CI runs).
+- **CI rebuilt:** real distro container matrix (AlmaLinux 8/9, Ubuntu 22.04/24.04, Debian 12/13) replacing the invalid `centos-latest` runner label that silently ran Ubuntu; runs the bats suite + syntax + smoke checks. Release workflow validates scripts before packaging.
+- **Hardening audit** now also scans `/etc/ssh/sshd_config.d/*.conf` drop-ins (EL9/Ubuntu 22.04+).
+- **Local provider defaults:** `LLM_PROVIDER="local"` defaults to Ollama's OpenAI-compatible endpoint (`http://localhost:11434/v1/chat/completions`); LM Studio documented (`http://localhost:1234/v1/chat/completions`).
+- **README/docs claims aligned with code** (zero-egress wording: local mode = zero egress, cloud mode = scrubbed payloads; allowlist description; model lineup). Stale committed `buildroot/` copies removed (release workflow regenerates them; the committed copy had drifted to pre-v1.1 code with a retired `gemini-3-pro-preview` default).
+
+### Fixed
+- Stale bats test expecting the pre-v1.1.1 "Configuration file not found" message.
+- `docs/Installation.md` cron example missing `--cron` (launched the interactive menu under cron).
+- Unused `MODEL_API_URL` variable (leftover `:streamGenerateContent` constant) removed.
+
 ## [1.2.1] - 2026-07-27
 
 ### Added (PRO Edition TUI)
