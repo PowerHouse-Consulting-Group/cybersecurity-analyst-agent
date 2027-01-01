@@ -1,21 +1,22 @@
-# Autonomous AI Cybersecurity Log Analyst
+# CyberSecurity Analyst Agent — Community Edition
 
-An AI-driven Security Operations Center (SOC) agent for Enterprise Linux Servers.
+An AI-driven Security Operations Center (SOC) agent for Enterprise Linux servers. Free, GPL-3.0, no registration.
 
 ## Overview
-This bash script parses server logs (Apache, Nginx, Mail, Systemd journalctl, MariaDB/MySQL slow queries) and sends them to an LLM (Google Gemini, OpenAI, Anthropic Claude, or Local/Ollama) to identify critical threats. It then generates an auto-remediation bash script using strict allowlisted commands (csf, ufw, chown, chmod).
+This Bash script parses server logs (Apache, Nginx, auth, Mail, systemd journalctl, MariaDB/MySQL slow queries), scrubs PII locally, and sends the sanitized summary to an LLM (Google Gemini, OpenAI, Anthropic Claude, xAI/Grok, or local Ollama/LM Studio) to identify critical threats. It generates a proposed remediation Bash script that must pass a strict command allowlist + IP-safety filter and explicit human approval before execution.
 
 ## Key Capabilities
-- **Multi-LLM Support:** Gemini, GPT-4o, Claude 3.5, or Local Models (Ollama).
-- **100% Data Sovereignty:** Zero data egress when using local air-gapped LLMs.
-- **Strict Allowlist Scanner:** Prevents prompt-injection attacks by strictly filtering AI-generated remediation scripts.
-- **Privacy-First:** Built-in PII Scrubber redacts IPv4 and Email addresses before API transmission.
+- **Multi-LLM Support:** Gemini (default gemini-4-carbon), OpenAI (gpt-6-luna), Claude (claude-haiku-5-5), xAI (grok-4.7), or fully local models (Ollama/LM Studio).
+- **100% Data Sovereignty:** Zero data egress when using local air-gapped LLMs; no telemetry in any mode.
+- **PII Scrubber:** Redacts IPv4, IPv6, email addresses, and credential/key material locally before any cloud API transmission (verified by automated transport tests).
+- **Strict Allowlist Scanner:** Exact command-shape validation (csf/ufw/iptables/chmod/chown/echo/exit), shell-metacharacter rejection, and protected-IP filtering (loopback, RFC1918, CGNAT, Cloudflare ranges, WHITELIST_IPS) neutralize prompt-injection attempts. Rejected proposals are quarantined, never executable.
+- **Compatibility:** AlmaLinux/Rocky 8-9, Ubuntu 22.04/24.04, Debian 12/13; Bash >= 4.4, jq >= 1.6, curl. Pure Bash runtime — no Python dependency.
 
 ## Installation & Usage
 ```bash
 curl -fsSL https://powerhouseconsulting.group/cybersecurity-analyst-agent/install.sh | sudo bash
 ```
-Configure your keys in `/opt/ai-soc/.env` and run `sudo /opt/ai-soc/cybersecurity_analyst.sh --interactive`.
+Configure your keys in `/opt/ai-soc/.env` (set CONFIGURED=true) and run `csa`. Cron mode: `csa --cron` (emails reports via local MTA). Optional opt-in install attribution: `--source <tag>` (local only; see docs/Attribution.md).
 
 ## Commercial Licensing & Enterprise
-A PRO Annual License is available for enterprise users requiring a self-hosted Web GUI, Multi-Server Master/Node Fleet Management, and advanced real-time alerting. Custom bare-metal LLM deployments are available. Visit PowerHouse Consulting Group for details.
+A PRO Annual License is available for enterprise users requiring a Go-native real-time daemon, interactive TUI dashboard, Multi-Server Master/Node Fleet Management, and advanced alerting (Slack/Telegram). 14-day free trial via `csa --trial`. Visit https://powerhouseconsulting.group/cybersecurity-analyst/#pricing for details.

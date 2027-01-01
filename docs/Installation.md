@@ -5,13 +5,22 @@ This guide outlines the manual installation and configuration of the AI Cybersec
 ⚠️ **WARNING:** This script requires advanced Linux administration skills. Misconfiguring the log paths or executing an auto-generated remediation script without reviewing it could lock legitimate users out of your server.
 
 ## 1. Prerequisites
-- **OS**: RHEL/CentOS/AlmaLinux 8+ or Ubuntu 20.04+
-- **Packages**: `curl`, `jq`, `mailx`, `nice`, `ionice`
-- **Security**: Root privileges (`sudo` or logged in as `root`)
-- **API**: A valid Google Cloud Project ID with Vertex AI enabled and a Service Account JSON key.
+- **OS**: AlmaLinux/Rocky Linux 8+, Ubuntu 22.04+, or Debian 12+ (CI-tested matrix; see [Compatibility.md](Compatibility.md)). CentOS 7/8 are EOL.
+- **Packages**: `bash` (≥4.4), `curl`, `jq` (EL8: AppStream, no EPEL needed), `util-linux` (`nice`/`ionice`). Cron mode additionally needs an MTA providing `/usr/sbin/sendmail` (Postfix/Exim).
+- **Security**: Root privileges (`sudo` or logged in as `root`) for log access and installation.
+- **API**: Your own LLM API key (Gemini/OpenAI/Claude/xAI) **or** a local Ollama/LM Studio engine for zero-egress operation. Vertex AI via authenticated `gcloud` is an optional fallback. See [API-Configuration.md](API-Configuration.md).
 
 ## 2. Download the Agent
-Clone the repository to a secure administration directory (e.g., `/opt/ai-soc/` or `/root/server_scripts/`):
+
+**Quick install (recommended):**
+```bash
+curl -fsSL https://powerhouseconsulting.group/cybersecurity-analyst-agent/install.sh | sudo bash
+```
+Installs to `/opt/ai-soc/`, registers the `csa` command, pins the latest GitHub
+release (override: `--version <ref>`), preserves any existing `.env`, and sends
+no telemetry. Optional opt-in attribution: `... | sudo bash -s -- --source <tag>`.
+
+**Manual install:**
 ```bash
 git clone https://github.com/PowerHouse-Consulting-Group/cybersecurity-analyst-agent.git /opt/ai-soc/
 cd /opt/ai-soc/
@@ -38,9 +47,11 @@ Once validated, schedule the script to run weekly (or daily, depending on traffi
 ```bash
 crontab -e
 ```
-Add the following line to run the analysis every Monday at 03:00 AM server time:
+Add the following line to run the analysis every Monday at 03:00 AM server time
+(**`--cron` is required** — without it the interactive menu launches and waits
+for input that never comes):
 ```text
-0 3 * * 1 /opt/ai-soc/cybersecurity_analyst.sh > /dev/null 2>&1
+0 3 * * 1 /opt/ai-soc/cybersecurity_analyst.sh --cron > /dev/null 2>&1
 ```
 
 ---

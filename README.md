@@ -12,10 +12,11 @@
 
 ## What It Does
 
-The CyberSecurity Analyst Agent parses your Apache, Nginx, auth, database, and system logs using AI — and generates executable firewall remediation scripts. Free forever. Zero data leaves your server.
+The CyberSecurity Analyst Agent parses your Apache, Nginx, auth, database, and system logs using AI — and generates executable firewall remediation scripts. Free forever. With a local LLM (Ollama/LM Studio), zero data leaves your server.
 
-- **Multi-LLM:** Gemini, OpenAI, Claude, xAI, or local Ollama/LM Studio
-- **Zero Data Egress:** Built-in PII scrubber redacts IPs and emails before API transmission
+- **Multi-LLM:** Gemini, OpenAI, Claude, xAI (Grok), or local Ollama/LM Studio
+- **Zero Egress (local mode):** With Ollama/LM Studio, nothing leaves your server
+- **PII Scrubber (cloud mode):** Redacts IPv4/IPv6 addresses, emails, and credential material locally before any API transmission
 - **Firewall Ready:** Generates CSF, UFW, and iptables block lists
 - **No registration:** No credit card, no email, no account
 
@@ -27,7 +28,9 @@ The CyberSecurity Analyst Agent parses your Apache, Nginx, auth, database, and s
 curl -fsSL https://powerhouseconsulting.group/cybersecurity-analyst-agent/install.sh | sudo bash
 ```
 
-Installs in under 30 seconds. Creates `/opt/ai-soc/` and registers the `csa` command system-wide.
+Installs in under 30 seconds. Creates `/opt/ai-soc/` and registers the `csa` command system-wide. The installer pins the latest GitHub release by default (`--version <ref>` overrides) and sends no telemetry.
+
+Optional campaign attribution (local-only tag, opt-in): append `| sudo bash -s -- --source <tag>` — see [docs/Attribution.md](docs/Attribution.md).
 
 ---
 
@@ -42,7 +45,7 @@ Installs in under 30 seconds. Creates `/opt/ai-soc/` and registers the `csa` com
 \____/\__, /_.___/\___/_/      /____/\___/\___/\__,_/_/  /_/\__/\__, /
      /____/                                                    /____/
 ===========================================================================
-        AI Cybersecurity Log Analyst - Community Edition v1.2.1
+        AI Cybersecurity Log Analyst - Community Edition v1.3.0
 
 [ SYSTEM MAIN MENU ]
 > 1) Start Live Log Scan
@@ -69,7 +72,7 @@ On first run, if no `.env` file exists, the script auto-creates one from the tem
 You MUST configure the following before running scans:
   1. CONFIGURED=true   — Set this to true at the top of the file
   2. YOUR_EMAIL        — Where reports are sent
-  3. LLM_PROVIDER      — AI provider (gemini, openai, claude, local)
+  3. LLM_PROVIDER      — AI provider (gemini, openai, claude, xai, local)
   4. MODEL_ID          — AI model to use
   5. API Key           — Your provider's API key
   6. Log Paths         — Paths to your server logs
@@ -87,13 +90,13 @@ A persistent warning banner stays visible above the menu until `CONFIGURED=true`
 Evaluating on-premise security and data privacy is paramount for modern infrastructure architects. Below are the definitive technical and architectural details of the CyberSecurity Analyst core engine.
 
 ### 🧩 Supported AI LLM Engines
-The agent features a provider-agnostic core that interfaces seamlessly with both cloud-hosted and completely local, airgapped models:
-- **Google Gemini (Default API Engine):** Built-in native support for advanced Gemini models (including `gemini-1.5-flash`, `gemini-1.5-pro`, and `gemini-2.0` releases) using **Developer Gemini API Keys** (Google AI Studio). It bypasses all complex GCP OAuth and gcloud cli dependencies so you can deploy instantly.
-- **Enterprise Public Providers:** Simple bindings to tap into other public intelligence models:
-  - **OpenAI:** `gpt-4o`, `gpt-4o-mini`, and GPT-4 legacy pipelines.
-  - **Anthropic Claude:** `claude-3-5-sonnet`, `claude-3-haiku` models.
-  - **xAI (Grok):** `grok-beta` and `grok-2` API endpoints.
-- **Local & Airgapped Private LLMs:** Full support for locally running model engines via **Ollama** or **LM Studio** (e.g., `llama3.1`, `qwen2.5-coder`, `mistral`, or domain-specific fine-tuned models) using a local standard HTTP API endpoint (`http://localhost:11434` or similar).
+The agent features a provider-agnostic core that interfaces seamlessly with both cloud-hosted and completely local, airgapped models. Model lineup verified against vendor docs on 2027-01-01 — see [docs/Compatibility.md](docs/Compatibility.md) for sources and live-probe evidence.
+- **Google Gemini (Default API Engine):** Default model `gemini-4-carbon` — the latest Gemini-4 reasoning model with strong cybersecurity analysis (verified GA via live Vertex AI probe). Uses **Developer Gemini API Keys** (Google AI Studio) sent via the `x-goog-api-key` header; no GCP OAuth or gcloud required. Note: `gemini-4-carbon` requires a **paid-tier** Gemini key. Budget/free-tier GA alternatives: `gemini-3.5-flash-lite`, `gemini-3.8-flash`; faster Gemini-4 options: `gemini-4-neon`, `gemini-helium`. A GCP **Vertex AI fallback** (authenticated gcloud CLI) is built in. Retired and unsupported: `gemini-1.5-*`, `gemini-2.0-flash*`, `gemini-3-pro-preview`.
+- **Enterprise Public Providers:**
+  - **OpenAI:** default `gpt-6-luna` (efficient high-volume); `gpt-4o`/`gpt-4o-mini` are deprecated (Oct 2026). Cybersecurity-specialized options: `gpt-6.2-cyber`, `gpt-6-cyber`, `gpt-5.6-cyber`.
+  - **Anthropic Claude:** default `claude-haiku-5-5` (fast triage); `claude-sonnet-5-6` for deeper analysis. `claude-3-5-sonnet`/`claude-3-haiku` are retired.
+  - **xAI (Grok):** dedicated `LLM_PROVIDER="xai"` binding, default `grok-4.7` via the OpenAI-compatible `https://api.grok.com/v1/chat/completions`.
+- **Local & Airgapped Private LLMs:** Full support for locally running model engines via **Ollama** (`http://localhost:11434/v1/chat/completions`) or **LM Studio** (`http://localhost:1234/v1/chat/completions`) — e.g., `llama3.1`, `qwen2.5-coder`, `mistral`, or domain-specific fine-tuned models. **Zero data egress, zero API cost.**
 
 ### 📊 Linux Log Parser Specs
 The parsing engine leverages highly optimized, low-overhead bash utilities to filter and read log streams without impacting disk I/O. It dynamically adjusts ingestion bounds to fit your chosen menu time-range using native `-mtime`, `journalctl --since`, and dynamic cross-month regex patterns:
@@ -109,12 +112,12 @@ To support automated active defense, the agent parses security threats and synth
   - **CSF (ConfigServer Security & Firewall):** `csf -d <IP> <Reason>` (Active drop + syslog comment)
   - **UFW (Uncomplicated Firewall):** `ufw deny from <IP>`
   - **iptables:** `iptables -A INPUT -s <IP> -j DROP`
-- **Active Defense Safety Whitelist:** To prevent accidental administrator lockouts or service self-blocks, the remediation compiler incorporates a strict multi-layer filter that refuses to generate block rules for:
-  - Local loopback adapters (`127.0.0.1`, `::1`).
-  - RFC 1918 private subnets and host-local interfaces.
+- **Active Defense Safety Whitelist (enforced in code):** To prevent accidental administrator lockouts or service self-blocks, the remediation validator refuses to generate block rules for:
+  - Local loopback adapters (`127.0.0.0/8`, `::1`) and unspecified addresses.
+  - RFC 1918 private subnets, link-local (`169.254.0.0/16`, `fe80::/10`), CGNAT (`100.64.0.0/10`), multicast/reserved ranges, and IPv6 ULA (`fc00::/7`), including IPv4-mapped IPv6 forms.
   - Whitelisted office/developer IPs configured under the `WHITELIST_IPS` environment setting.
-  - **Cloudflare CDN IP ranges:** Prevents blocking Cloudflare's proxy servers (which would inadvertently drop thousands of legitimate visitors).
-- **Strict Command Allowlist Parser:** To neutralize prompt injection hazards, the agent parses and validates all generated remediation proposals before writing the script. Only explicit, whitelisted commands (e.g., `csf`, `ufw`, `iptables`, `chmod`, `chown`) are allowed in the output block.
+  - **Cloudflare CDN IP ranges:** an embedded static copy of Cloudflare's published IPv4/IPv6 ranges (verified 2027-01-01; no runtime fetch — zero egress). Prevents blocking Cloudflare's proxy servers.
+- **Strict Command Allowlist Parser (fails closed):** To neutralize prompt injection, every non-comment line of a generated remediation proposal is validated against exact command shapes before the file is made executable — in **both** interactive and cron modes. Allowed: `csf -d|-td|-a <IP> [reason]`, `ufw deny from <IP>`, `iptables -A INPUT -s <IP> -j DROP`, `chmod <octal> <path>`, `chown <user[:group]> <path>`, `echo <plain text>`, `exit [code]`, optionally prefixed with `sudo`. All shell metacharacters (`$`, backticks, `;`, `|`, `&`, `>`, `<`) are rejected, blocking command substitution and chaining; `chmod`/`chown` targets are screened against core system paths. Rejected proposals are quarantined as `*.sh.rejected` (mode 600, never executable) for manual review. Human approval is still required before any execution.
 
 ### 🔒 Zero Egress & PII Masking
 Data sovereignty is guaranteed through a rigorous on-server data sanitation pipeline. Security architects can inspect the raw data flow in the following privacy block diagram:
@@ -150,12 +153,14 @@ flowchart TD
     end
 ```
 
-- **Local Regex-Based PII Scrubber:** Prior to transmitting logs over any external API network boundary, the script scrubs raw payloads and replaces sensitive details locally on-the-fly:
+- **Local Regex-Based PII Scrubber:** Prior to transmitting logs over any external API network boundary, the script scrubs raw payloads locally on-the-fly:
   - IPv4 addresses are masked as `[REDACTED_IP]`
-  - IPv6 addresses are masked as `[REDACTED_IPV6]`
+  - IPv6 addresses (full and compressed forms) are masked as `[REDACTED_IPV6]`
   - Email addresses are masked as `[REDACTED_EMAIL]`
-  - Standard user credentials and keys are dynamically redacted
-- **Total Airgapped Security:** Running the agent with local model engines (Ollama/LM Studio) creates a completely closed loop. Zero bits of operational data or log telemetry leave the physical network interface of your server.
+  - Credential material (`password=`, `api_key=`, `token=`, Bearer tokens, AWS access key IDs, private-key headers) is masked as `[REDACTED_SECRET]` / `[REDACTED_PRIVATE_KEY]`
+  - Raw API error responses are scrubbed and truncated before display or email
+  - Verified by an automated mock-endpoint test asserting the outbound payload contains no raw IPs, emails, or secrets (`tests/`)
+- **Total Airgapped Security:** Running the agent with local model engines (Ollama/LM Studio) creates a completely closed loop. Zero bits of operational data or log telemetry leave the physical network interface of your server. With cloud providers, only the scrubbed payload is transmitted to the provider you configured — the agent itself sends no telemetry.
 
 ---
 
@@ -218,7 +223,24 @@ PRO upgrade validation has a 10-second connect timeout + 15-second max duration.
 
 ---
 
+## 🖥️ OS & Dependency Compatibility
+
+Pure **Bash + jq + curl** runtime (no Python, no compiled deps). Verified on
+AlmaLinux 8/9, Ubuntu 22.04/24.04, Debian 12/13 (CI container matrix);
+Bash ≥ 4.4, jq ≥ 1.6 (EL8 AppStream — no EPEL needed). Full matrix with vendor
++ second-party citations and live-probe evidence: [docs/Compatibility.md](docs/Compatibility.md).
+
+---
+
 ## 📝 Changelog
+
+### v1.3.0 (2027-01-01 — unreleased, pending approval)
+- Security: strict allowlist rebuilt (metacharacter/substitution/chaining rejection), IP-safety whitelist ported from PRO (loopback/RFC1918/CGNAT/Cloudflare/`WHITELIST_IPS`), validation in both modes with quarantine of rejected proposals, chmod/chown path guards
+- PII scrubber: IPv6 + credential/key masking added (matches documented claims); error bodies scrubbed
+- Providers: xAI (Grok) binding implemented; defaults refreshed to verified GA models — `gemini-4-carbon`, `gpt-6-luna`, `claude-haiku-5-5`, `grok-4.7`; Gemini key moved to header; timeouts + HTTP status checks on all LLM calls
+- install.sh: fail-fast downloads with retries + syntax validation, release-tag pinning, root/sudo handling, idempotency, `.env` mode 600, opt-in `--source` attribution (no telemetry)
+- Robustness: PID-aware lockfile (stale reclaim, no cross-instance deletion), EOF-safe menus, `--version`/`--help`, mktemp PRO downloads
+- Quality: 38-test bats suite incl. scrub-before-send transport proof; real 6-distro CI matrix; stale buildroot removed; docs claims aligned with code
 
 ### v1.2.1 (2026-07-27)
 - Synced Community Edition code, menu versions, and constants to `v1.2.1`
@@ -274,7 +296,8 @@ PRO upgrade validation has a 10-second connect timeout + 15-second max duration.
 
 ## ⚖️ Legal
 
-**© 2026 PowerHouse Consulting Group Pte Ltd. All Rights Reserved.**
+**© 2026 PowerHouse Consulting Group Pte Ltd.**
+Licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE). Free to use, modify, and redistribute under GPL-3.0 terms.
 
 PowerHouse Consulting Group Pte Ltd  
 160 Robinson Road, SBF Center Unit #24-09  

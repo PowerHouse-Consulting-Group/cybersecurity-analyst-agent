@@ -7,11 +7,13 @@ The **Autonomous AI Cybersecurity Log Analyst** acts as a lightweight, read-only
 1.  **Ingestion & Aggregation**: The script uses `find`, `grep`, and `nice` (to ensure low I/O priority) to scan local web and system logs (Apache, Nginx, `/var/log/syslog`, `/var/log/maillog`) for critical threat keywords (`error`, `denied`, `crashed`).
 2.  **Noise Reduction**: A robust regex filter (`NOISE_FILTER`) strips out benign events (e.g., missing `favicon.ico` or basic 404s).
 3.  **Truncation**: To optimize for API token limits and prevent payload injection, massive log entries are truncated to `MAX_LINE_LENGTH` (default: 500 characters).
-4.  **AI Intelligence (Gemini Pro)**: The aggregated, high-signal data is structured into JSON and sent securely to Google Cloud Vertex AI via REST API.
-5.  **Remediation Generation**: Gemini analyzes the behavioral patterns and outputs a detailed Markdown report and a purely executable Bash script containing `csf` (ConfigServer Security & Firewall) blocking commands.
-6.  **Action/Notification**: 
-    - In **Interactive Mode**, the IT administrator is prompted via CLI to review and execute the remediation script immediately.
-    - In **Cron Mode**, the Markdown report and script location are emailed securely to the configured CISO/IT Operations team.
+4.  **PII Scrubbing**: Before any transmission, the local scrubber masks IPv4/IPv6 addresses, emails, and credential material (`scrub_pii`). With `LLM_PROVIDER="local"` nothing leaves the server at all.
+5.  **AI Intelligence (Multi-LLM)**: The sanitized summary is structured into JSON and sent to the configured provider — Gemini (Developer API key or Vertex AI fallback), OpenAI, Anthropic Claude, xAI/Grok, or a local Ollama/LM Studio engine — with connect/max timeouts and HTTP status checks.
+6.  **Remediation Generation**: The model outputs a Markdown report plus a proposed Bash remediation script (`csf`/`ufw`/`iptables` blocks, guarded `chmod`/`chown`).
+7.  **Allowlist + IP-Safety Validation**: Every proposal is validated in both modes: exact command shapes only, shell metacharacters rejected, and block targets screened against loopback/RFC1918/CGNAT/Cloudflare/`WHITELIST_IPS`. Failures are quarantined (`*.sh.rejected`, not executable).
+8.  **Action/Notification**: 
+    - In **Interactive Mode**, the IT administrator reviews the validated script and explicitly confirms before execution.
+    - In **Cron Mode** (`--cron`), the Markdown report and script location are emailed to the configured CISO/IT Operations team; nothing is auto-executed.
 
 ## High-Availability Integration
 

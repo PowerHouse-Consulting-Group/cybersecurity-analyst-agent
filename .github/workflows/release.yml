@@ -12,7 +12,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      
+
+      - name: Validate scripts before packaging
+        run: |
+          bash -n cybersecurity_analyst.sh
+          bash -n install.sh
+
       - name: Install FPM
         run: |
           sudo apt-get update
